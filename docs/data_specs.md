@@ -11,36 +11,19 @@ benchmark per row in a JSON object with the following fields:
 }
 ```
 
-- `name`: canonical benchmark name used as the row key.
-- `link`: score-domain/link-function marker. 
-  - `logistic` rows store bounded scalar scores in `[0, 1]`. Most rows use `logistic` with accuracies reported in `[0, 1]`.
-  - `gamma` rows store positive scalar scores (e.g., `vending-bench` or `yc-bench`).
-  - `poisson` rows store positive integer scores.
-- `scores`: object mapping model labels to numeric scores.
+- `name`: canonical benchmark name used as the row key. It should match the 
+slug of the benchmark's official GitHub/Hugging Face repo URL. 
+- `link`: score-domain/link-function (in the sense of generalized linear models). 
+  - `logistic` rows store real-valued scores in `[0, 1]` (e.g., accuracies reported as a fractions in `[0, 1]`).
+  - `gamma` rows store positive real-valued scores (e.g., `vending-bench` or `yc-bench`).
+- `scores`: object mapping normalized model labels/names to their scores 
 - `sources`: list of source/model-report URLs that contributed kept scores or
-  validated kept scores for this row.
-- `repo`: official benchmark artifact location. It may be a GitHub repository URL, a Hugging Face dataset URL such as `https://huggingface.co/datasets/...`, another official benchmark-hosting URL, or `null`. when no official artifact location is confirmed.
+  validated kept scores for this row. The official benchmark data/code repo is excluded here.
+- `repo`: official benchmark data/code repo. It may be a GitHub repository URL, a Hugging Face dataset URL such as `https://huggingface.co/datasets/...`, another official benchmark-hosting URL, or `null`. when no official repo is confirmed.
 
-## Benchmark Identity
+## Score Normalization
 
-The tracking table is the human-readable source of benchmark identity. When a
-benchmark has an official GitHub repository URL or a Hugging Face dataset URL, 
-use the repository slug as the canonical benchmark name. Otherwise preserve the
-established benchmark label.
-
-Do not invent rows for benchmarks that lack usable provenance. When adding a
-benchmark from a source audit, require both:
-
-- a clear official repo, Hugging Face dataset, or equivalent official artifact
-  location; and
-- a representable scalar score under the current schema.
-
-Skip source-reported benchmarks with no official artifact location, and skip
-metrics that cannot be represented as one scalar without an explicit rule.
-
-## Score Domains
-
-When extracting or comparing scores:
+When extracting scores from sources:
 
 - Strip percent signs, commas, and simple footnote markers from scalar cells.
 - Convert percentage-like benchmark scores to `[0, 1]`.
@@ -51,10 +34,6 @@ When extracting or comparing scores:
 
 `sources` is intentionally narrow. It is only the list of sources that contributed kept scores or
 validated kept scores for that exact row.
-
-When the same benchmark is available from multiple candidate sources,
-choose the source that reports the most model-score entries. If source coverage
-ties, use the most recently updated source.
 
 Do not follow outbound leaderboards or secondary links during a backfill pass.
 Use only the source pages that are already in scope for the row or audit.
@@ -86,7 +65,7 @@ When a candidate source is accepted:
 This rule is why a multi-source row means "validated score backfill happened,"
 not simply "multiple pages mention the benchmark."
 
-## Model Labels
+## Model Label Normalization
 
 Model labels in `scores` are display labels, but normalization should use
 explicit aliases for known spelling differences. Do not collapse materially
