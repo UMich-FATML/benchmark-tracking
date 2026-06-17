@@ -6,7 +6,7 @@
 | Pinchbench | nemo 3 ultra | Agent Productivity | @Shuanghai Yu | | |
 | Profbench | nemo 3 ultra | Professional Work Tasks | @Liping Tang | | |
 | nl2repo | minimax | coding | @Liping Tang | | |
-| swe fficiency | minimax | coding | | | |
+| SWE-fficiency | minimax | coding | | | |
 | LiveSQLBench | minimax | coding | | | |
 | CL-Bench | minimax | coding | | | |
 | VIBE-PRO | minimax | coding | @Shuanghai Yu | | |

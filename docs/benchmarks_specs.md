@@ -5,21 +5,30 @@ benchmark per row in a JSON object with the following fields:
 {
   "name": "benchmark-name",
   "link": "logistic"|"gamma"|"poisson",
-  "scores": {"Model Name": 0.123},
-  "sources": ["https://example.com/source"],
-  "repo": "https://github.com/example/benchmark"
+  "scores": {
+    "model": openrouter model ID (e.g., `moonshotai/kimi-k2.7-code`),
+    "harness": harness name (e.g. `Terminus-2`),
+    "reasoning": high,
+    "score": 0.123,
+    "source": "https://example.com/source",
+    },
+  "leaderboard": "https://example.com/official-leaderboard"
 }
 ```
 
-- `name`: canonical benchmark name used as the row key. It should match the 
-slug of the benchmark's official GitHub/Hugging Face repo URL. 
+- `name`: canonical benchmark name used as the row key. It should match the
+benchmark's official display name or the slug of its official score authority
+URL.
 - `link`: score-domain/link-function (in the sense of generalized linear models). 
   - `logistic` rows store real-valued scores in `[0, 1]` (e.g., accuracies reported as a fractions in `[0, 1]`).
   - `gamma` rows store positive real-valued scores (e.g., `vending-bench` or `yc-bench`).
 - `scores`: object mapping normalized model labels/names to their scores 
 - `sources`: list of source/model-report URLs that contributed kept scores or
-  validated kept scores for this row. The official benchmark data/code repo is excluded here.
-- `repo`: official benchmark data/code repo. It may be a GitHub repository URL, a Hugging Face dataset URL such as `https://huggingface.co/datasets/...`, another official benchmark-hosting URL, or `null`. when no official repo is confirmed.
+  validated kept scores for this row. The official benchmark score authority is excluded here.
+- `official-leaderboard`: official benchmark score authority URL. It may be a
+  GitHub repository URL, a Hugging Face dataset/model/space URL, an official
+  benchmark website, an official hosted leaderboard, or another benchmark-owned
+  artifact page. It must be a string URL, not `null`.
 
 ## Score Normalization
 
@@ -37,6 +46,27 @@ validated kept scores for that exact row.
 
 Do not follow outbound leaderboards or secondary links during a backfill pass.
 Use only the source pages that are already in scope for the row or audit.
+
+## Official Score Seeding
+
+Seed `scores` from `official-leaderboard` before importing any non-official
+source scores. Official scores may be extracted from:
+
+- text tables in official README/docs pages
+- official CSV, TSV, JSON, JSONL, or parquet score artifacts
+- official Hugging Face datasets, model cards, or Spaces
+- official benchmark websites or hosted leaderboard pages
+- official benchmark-owned images or figures, using OCR when no scalar text
+  table exists
+
+When an official repo links to a separate official leaderboard that contains
+the score table, store the linked leaderboard URL in `official-leaderboard`.
+Rows without an official score authority should be omitted from
+`data/benchmarks.jsonl`.
+
+OCR-derived values must be clearly readable model/score pairs from official
+benchmark-owned images or figures. Do not use OCR for third-party model-report
+screenshots.
 
 ## Cross-Source Backfill
 
@@ -108,10 +138,12 @@ is chosen.
 Before finalizing a data edit:
 
 - Parse every JSONL line.
-- Verify every row has exactly `name`, `link`, `scores`, `sources`, and `repo`.
+- Verify every row has exactly `name`, `link`, `scores`, `sources`, and
+  `official-leaderboard`.
 - Verify `sources` is a list of strings.
-- Verify `repo` is `null` or a string, allowing GitHub, Hugging Face dataset,
-  and other official benchmark artifact URLs.
+- Verify `official-leaderboard` is a non-empty string URL, allowing GitHub,
+  Hugging Face, official benchmark sites, official leaderboards, and other
+  official benchmark artifact URLs.
 - Verify `logistic` scores are in `[0, 1]`.
 - Verify `gamma` scores are positive.
 - Check that source URLs are well-formed.

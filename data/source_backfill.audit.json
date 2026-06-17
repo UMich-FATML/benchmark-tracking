@@ -1,0 +1,235 @@
+{
+  "omitted_rows": [],
+  "rows": {
+    "skill": {
+      "official_count": 10,
+      "final_count": 16,
+      "kept_sources": [
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16"
+      ],
+      "rejected_sources": []
+    },
+    "ProfBench": {
+      "official_count": 59,
+      "final_count": 59,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "swefficiency": {
+      "official_count": 18,
+      "final_count": 18,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "livesqlbench": {
+      "official_count": 46,
+      "final_count": 46,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "CL-bench": {
+      "official_count": 29,
+      "final_count": 29,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "VIBE-v2": {
+      "official_count": 61,
+      "final_count": 61,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "PostTrainBench": {
+      "official_count": 34,
+      "final_count": 34,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "SpreadsheetBench": {
+      "official_count": 12,
+      "final_count": 12,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "yc-bench": {
+      "official_count": 26,
+      "final_count": 26,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "mcp-atlas": {
+      "official_count": 20,
+      "final_count": 20,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "apex-agents": {
+      "official_count": 8,
+      "final_count": 8,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "claw-eval": {
+      "official_count": 25,
+      "final_count": 25,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "vitabench": {
+      "official_count": 21,
+      "final_count": 21,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "skillsbench": {
+      "official_count": 24,
+      "final_count": 24,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "mcpmark": {
+      "official_count": 38,
+      "final_count": 38,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "QwenClawBench": {
+      "official_count": 9,
+      "final_count": 9,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "mle-bench": {
+      "official_count": 27,
+      "final_count": 27,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "terminal-bench-2.1": {
+      "official_count": 11,
+      "final_count": 11,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "SWE-bench-verified": {
+      "official_count": 14,
+      "final_count": 14,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "SWE-bench-multilingual": {
+      "official_count": 14,
+      "final_count": 14,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "tau-bench-v3-airline": {
+      "official_count": 7,
+      "final_count": 7,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "tau-bench-v3-retail": {
+      "official_count": 7,
+      "final_count": 7,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "tau-bench-v3-telecom": {
+      "official_count": 7,
+      "final_count": 7,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "tau-bench-v3-banking": {
+      "official_count": 16,
+      "final_count": 16,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "hle": {
+      "official_count": 10,
+      "final_count": 10,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "MMLU-Pro": {
+      "official_count": 61,
+      "final_count": 61,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "LongBench-v2-1M": {
+      "official_count": 26,
+      "final_count": 26,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "IFBench-prompt-loose": {
+      "official_count": 12,
+      "final_count": 12,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "AGIEval": {
+      "official_count": 20,
+      "final_count": 20,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "ceval": {
+      "official_count": 13,
+      "final_count": 13,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "CMMLU": {
+      "official_count": 48,
+      "final_count": 48,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "bigcodebench": {
+      "official_count": 1,
+      "final_count": 1,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "LongBench-v2": {
+      "official_count": 26,
+      "final_count": 26,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "terminal-bench-2.0": {
+      "official_count": 137,
+      "final_count": 137,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "LiveCodeBench": {
+      "official_count": 28,
+      "final_count": 28,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "hle_with_tools": {
+      "official_count": 1,
+      "final_count": 1,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "Toolathlon": {
+      "official_count": 9,
+      "final_count": 9,
+      "kept_sources": [],
+      "rejected_sources": []
+    },
+    "osworld": {
+      "official_count": 65,
+      "final_count": 65,
+      "kept_sources": [],
+      "rejected_sources": []
+    }
+  }
+}
