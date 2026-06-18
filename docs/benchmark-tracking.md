@@ -3,8 +3,8 @@
 | Benchmark name | Source/Model report | Type | Owner | Status | Artifacts |
 |---|---|---|---|---|---|
 | [EnterpriseOps-Gym](https://enterpriseops-gym.github.io/#leaderboard) | nemo 3 ultra | Long Horizon Planning | @Yuan Huang | | |
-| [Pinchbench](https://pinchbench.com/) | nemo 3 ultra | Agent Productivity | @Shuanghai Yu | | |
-| [Profbench](https://huggingface.co/spaces/nvidia/ProfBench) | nemo 3 ultra | Professional Work Tasks | @Liping Tang | | |
+| [PinchBench v2](https://pinchbench.com/) | nemo 3 ultra | Agent Productivity | @Shuanghai Yu | | |
+| [ProfBench](https://huggingface.co/spaces/nvidia/ProfBench) | nemo 3 ultra | Professional Work Tasks | @Liping Tang | | |
 | nl2repo | minimax | coding | @Liping Tang | | |
 | [SWE-fficiency](https://swefficiency.com/) | minimax | coding | | | |
 | [LiveSQLBench](https://livesqlbench.ai/) | minimax | coding | | | |
@@ -18,7 +18,7 @@
 | DRACO | minimax | Agent Productivity | | | |
 | BankerTool Bench | minimax | Agent Productivity | | | |
 | OfficeQA Pro | minimax | Agent Productivity | @Besher Hassan | | |
-| [SpreadsheetBench](https://spreadsheetbench.github.io/) | | | | | |
+| [SpreadsheetBench V2](https://spreadsheetbench.github.io/) | | | | | |
 | [YC-Bench](https://huggingface.co/datasets/collinear-ai/yc-bench) | minimax/qwen | Long Horizon Tasks | @Lingjing Kong | | |
 | [DiscoverPhysics](https://sampsonml.github.io/DiscoverPhysicsLeaderboard/) | | Long Horizon Tasks | @Lingjing Kong | | |
 | LOCA Bench | minimax | Agent Productivity | @Yuan Huang | | |

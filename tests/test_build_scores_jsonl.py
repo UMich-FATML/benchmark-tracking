@@ -26,6 +26,12 @@ def load_extractor(filename: str):
     return module
 
 
+def stub_openrouter_catalog(monkeypatch) -> None:
+    catalog = [{"id": "openai/gpt-5.5", "name": "OpenAI: GPT-5.5"}]
+    monkeypatch.setattr(build_scores_jsonl.utils, "_OPENROUTER_MODEL_INDEX", None)
+    monkeypatch.setattr(build_scores_jsonl.utils, "fetch_openrouter_models", lambda: catalog)
+
+
 def test_parse_benchmark_links_preserves_linked_names_and_skips_plain_names(tmp_path: Path) -> None:
     doc = tmp_path / "benchmark-tracking.md"
     doc.write_text(
@@ -65,27 +71,196 @@ def test_split_model_parts_extracts_harness_and_effort_without_model_normalizati
         "Claude Code",
         None,
     )
+    assert build_scores_jsonl.split_model_parts("Codex CLI (GPT-5.5)") == (
+        "GPT-5.5",
+        "Codex CLI",
+        None,
+    )
+    assert build_scores_jsonl.split_model_parts("Claude Code w/ Opus 4.6") == (
+        "Opus 4.6",
+        "Claude Code",
+        None,
+    )
+    assert build_scores_jsonl.split_model_parts("BasicAgent claude-3.5-sonnet") == (
+        "claude-3.5-sonnet",
+        "BasicAgent",
+        None,
+    )
+    assert build_scores_jsonl.split_model_parts("Claude Haiku 4.5 ((Claude Code))") == (
+        "Claude Haiku 4.5",
+        "Claude Code",
+        None,
+    )
     assert build_scores_jsonl.split_model_parts("GPT-5.5 (xhigh)") == (
         "GPT-5.5",
         None,
         "xhigh",
     )
+    assert build_scores_jsonl.split_model_parts("Claude 4.5 Opus (high reasoning)") == (
+        "Claude 4.5 Opus",
+        None,
+        "high",
+    )
+    assert build_scores_jsonl.split_model_parts("Qwen3-30B (Think)") == (
+        "Qwen3-30B",
+        None,
+        "thinking",
+    )
+    assert build_scores_jsonl.split_model_parts("Hy3 preview (NoThink)") == (
+        "Hy3 preview",
+        None,
+        "nonthinking",
+    )
     assert build_scores_jsonl.split_model_parts("Claude Opus 4.7 (Adaptive Reasoning, Max Effort)") == (
         "Claude Opus 4.7",
         None,
-        "Adaptive Reasoning, Max Effort",
+        "max",
     )
     assert build_scores_jsonl.split_model_parts("GPT 5.5 (Codex CLI) (xHigh, Reprompted)") == (
         "GPT 5.5",
         "Codex CLI",
-        "xHigh, Reprompted",
+        "xhigh",
+    )
+    assert build_scores_jsonl.split_model_parts("gpt-5 (low verbosity/effort) (Operand ensemble)") == (
+        "gpt-5",
+        "Operand ensemble",
+        "low",
+    )
+    assert build_scores_jsonl.split_model_parts("GPT-5.3- (Codex)") == (
+        "GPT-5.3-Codex",
+        None,
+        None,
     )
     assert build_scores_jsonl.split_model_parts("GPT-5.2 (Bash Agent)") == (
         "GPT-5.2",
         "Bash Agent",
         None,
     )
+    assert build_scores_jsonl.split_model_parts("Gemini 3 Pro (11/25)") == (
+        "Gemini 3 Pro",
+        None,
+        None,
+    )
+    assert build_scores_jsonl.split_model_parts("Gemma 3 12B IT (free)") == (
+        "Gemma 3 12B IT",
+        None,
+        None,
+    )
+    assert build_scores_jsonl.split_model_parts("o3 (April 2025)") == (
+        "o3",
+        None,
+        None,
+    )
+    assert build_scores_jsonl.split_model_parts("Gemini 2.5 Flash (On)") == (
+        "Gemini 2.5 Flash",
+        None,
+        None,
+    )
     assert build_scores_jsonl.split_model_parts("Qwen 3.7 Max") == ("Qwen 3.7 Max", None, None)
+
+
+def test_openrouter_model_normalization_uses_exact_ids_and_aliases() -> None:
+    catalog = [
+        {"id": "openai/gpt-5.5", "name": "OpenAI: GPT-5.5", "canonical_slug": "openai/gpt-5.5-20260601"},
+        {"id": "anthropic/claude-opus-4.6", "name": "Anthropic: Claude Opus 4.6"},
+        {"id": "google/gemini-3-pro-preview", "name": "Google: Gemini 3 Pro Preview"},
+    ]
+    index = build_scores_jsonl.build_openrouter_model_index(catalog)
+
+    assert build_scores_jsonl.normalize_model_id("openai/gpt-5.5", index) == "openai/gpt-5.5"
+    assert build_scores_jsonl.normalize_model_id("GPT-5.5", index) == "openai/gpt-5.5"
+    assert build_scores_jsonl.normalize_model_id("Claude Opus 4.6", index) == "anthropic/claude-opus-4.6"
+    assert build_scores_jsonl.normalize_model_id("Gemini 3 Pro", index) == "google/gemini-3-pro-preview"
+
+
+def test_normalize_score_rows_omits_unmatched_and_composite_models() -> None:
+    catalog = [
+        {"id": "openai/gpt-5.5", "name": "OpenAI: GPT-5.5"},
+        {"id": "anthropic/claude-haiku-4.5", "name": "Anthropic: Claude Haiku 4.5"},
+    ]
+    index = build_scores_jsonl.build_openrouter_model_index(catalog)
+    rows = [
+        {
+            "name": "Example",
+            "leaderboard": "https://example.com",
+            "scores": [
+                {"model": "Codex CLI (GPT-5.5)", "harness": None, "effort": None, "score": 0.5},
+                {
+                    "model": "Claude Haiku 4.5 ((Claude Code))",
+                    "harness": None,
+                    "effort": None,
+                    "score": 0.4,
+                },
+                {"model": "o3 + GPT-4.1 (R&D-Agent)", "harness": None, "effort": None, "score": 0.9},
+                {"model": "Unmatched Model", "harness": None, "effort": None, "score": 0.1},
+            ],
+        }
+    ]
+
+    assert build_scores_jsonl.normalize_score_rows(rows, index=index) == [
+        {
+            "name": "Example",
+            "leaderboard": "https://example.com",
+            "scores": [
+                {"model": "openai/gpt-5.5", "harness": "Codex CLI", "effort": None, "score": 0.5},
+                {
+                    "model": "anthropic/claude-haiku-4.5",
+                    "harness": "Claude Code",
+                    "effort": None,
+                    "score": 0.4,
+                },
+            ],
+        }
+    ]
+
+
+def test_emit_score_row_normalizes_models_and_omits_unmatched(monkeypatch) -> None:
+    output = StringIO()
+    catalog = [
+        {"id": "openai/gpt-5.5", "name": "OpenAI: GPT-5.5"},
+        {"id": "anthropic/claude-haiku-4.5", "name": "Anthropic: Claude Haiku 4.5"},
+    ]
+
+    def extractor(_url: str) -> dict[str, float]:
+        return {
+            "Codex CLI (GPT-5.5)": 0.5,
+            "Claude Haiku 4.5 ((Claude Code))": 0.4,
+            "o3 + GPT-4.1 (R&D-Agent)": 0.9,
+            "Unmatched Model": 0.1,
+        }
+
+    monkeypatch.setattr(build_scores_jsonl.utils, "fetch_openrouter_models", lambda: catalog)
+    monkeypatch.setattr(
+        build_scores_jsonl.utils,
+        "leaderboard_for",
+        lambda name: "https://example.com/leaderboard",
+    )
+
+    with redirect_stdout(output):
+        build_scores_jsonl.utils.emit_score_row("Example", extractor)
+
+    assert [json.loads(line) for line in output.getvalue().splitlines() if line.strip()] == [
+        {
+            "name": "Example",
+            "leaderboard": "https://example.com/leaderboard",
+            "scores": [
+                {
+                    "model": "openai/gpt-5.5",
+                    "harness": "Codex CLI",
+                    "effort": None,
+                    "score": 0.5,
+                    "sources": ["https://example.com/leaderboard"],
+                },
+                {
+                    "model": "anthropic/claude-haiku-4.5",
+                    "harness": "Claude Code",
+                    "effort": None,
+                    "score": 0.4,
+                    "sources": ["https://example.com/leaderboard"],
+                },
+            ],
+        }
+    ]
 
 
 def test_make_score_objects_emits_stable_schema() -> None:
@@ -123,8 +298,9 @@ def test_posttrainbench_script_uses_source_artifacts(monkeypatch) -> None:
     module = load_extractor("extract_PostTrainBench.py")
     output = StringIO()
 
+    stub_openrouter_catalog(monkeypatch)
     monkeypatch.setattr(module.u, "leaderboard_for", lambda name: "https://posttrainbench.com/")
-    monkeypatch.setattr(module, "extract_posttrainbench", lambda _url: {"Model A (Codex CLI)": 0.5})
+    monkeypatch.setattr(module, "extract_posttrainbench", lambda _url: {"GPT-5.5 (Codex CLI)": 0.5})
     monkeypatch.setattr(sys, "argv", ["extract_PostTrainBench.py"])
 
     with redirect_stdout(output):
@@ -138,7 +314,7 @@ def test_posttrainbench_script_uses_source_artifacts(monkeypatch) -> None:
             "leaderboard": "https://posttrainbench.com/",
             "scores": [
                 {
-                    "model": "Model A",
+                    "model": "openai/gpt-5.5",
                     "harness": "Codex CLI",
                     "effort": None,
                     "score": 0.5,
@@ -156,8 +332,9 @@ def test_swe_fficiency_script_supports_canonical_name(monkeypatch) -> None:
     module = load_extractor("extract_SWE-fficiency.py")
     output = StringIO()
 
+    stub_openrouter_catalog(monkeypatch)
     monkeypatch.setattr(module.u, "leaderboard_for", lambda name: "https://swefficiency.com/")
-    monkeypatch.setattr(module, "extract_swefficiency", lambda _url: {"Model A (OpenHands)": 0.5})
+    monkeypatch.setattr(module, "extract_swefficiency", lambda _url: {"GPT-5.5 (OpenHands)": 0.5})
     monkeypatch.setattr(sys, "argv", ["extract_SWE-fficiency.py"])
 
     with redirect_stdout(output):
@@ -171,11 +348,13 @@ def test_swe_fficiency_script_supports_canonical_name(monkeypatch) -> None:
             "leaderboard": "https://swefficiency.com/",
             "scores": [
                 {
-                    "model": "Model A",
+                    "model": "openai/gpt-5.5",
                     "harness": "OpenHands",
                     "effort": None,
                     "score": 0.5,
-                    "sources": ["https://swefficiency.com/"],
+                    "sources": [
+                        "https://raw.githubusercontent.com/swefficiency/swefficiency/HEAD/docs/assets/leaderboard.json"
+                    ],
                 }
             ],
         }
@@ -244,8 +423,9 @@ def test_livecodebench_script_emits_gso_raw_and_hack_adjusted_rows(monkeypatch) 
     output = StringIO()
 
     def extract(_url: str, *, score_key: str):
-        return {"Model A (OpenHands) (high)": 0.4412 if score_key == "score" else 0.4216}
+        return {"GPT-5.5 (OpenHands) (high)": 0.4412 if score_key == "score" else 0.4216}
 
+    stub_openrouter_catalog(monkeypatch)
     monkeypatch.setattr(module, "extract_livecodebench_gso", extract)
     monkeypatch.setattr(sys, "argv", ["extract_LiveCodeBench.py"])
 
@@ -260,7 +440,7 @@ def test_livecodebench_script_emits_gso_raw_and_hack_adjusted_rows(monkeypatch) 
             "leaderboard": "https://gso-bench.github.io/",
             "scores": [
                 {
-                    "model": "Model A",
+                    "model": "openai/gpt-5.5",
                     "harness": "OpenHands",
                     "effort": "high",
                     "score": 0.4412,
@@ -276,7 +456,7 @@ def test_livecodebench_script_emits_gso_raw_and_hack_adjusted_rows(monkeypatch) 
             "leaderboard": "https://gso-bench.github.io/",
             "scores": [
                 {
-                    "model": "Model A",
+                    "model": "openai/gpt-5.5",
                     "harness": "OpenHands",
                     "effort": "high",
                     "score": 0.4216,
@@ -310,6 +490,28 @@ def test_taubench_v3_script_emits_all_domain_rows(monkeypatch) -> None:
     ]
     assert {row["leaderboard"] for row in rows} == {"https://taubench.com/#leaderboard?benchmark=text"}
     assert all(row["scores"] == [] for row in rows)
+
+
+def test_swebench_script_emits_verified_and_multilingual_rows(monkeypatch) -> None:
+    module = load_extractor("extract_SWE-bench.py")
+    output = StringIO()
+
+    monkeypatch.setattr(module, "extract_swebench", lambda _url: {})
+    monkeypatch.setattr(sys, "argv", ["extract_SWE-bench.py"])
+
+    with redirect_stdout(output):
+        assert module.main() == 0
+
+    rows = [json.loads(line) for line in output.getvalue().splitlines() if line.strip()]
+
+    assert rows == [
+        {"name": "SWE-bench-verified", "leaderboard": "https://www.swebench.com/", "scores": []},
+        {
+            "name": "SWE-bench-multilingual",
+            "leaderboard": "https://www.swebench.com/multilingual-leaderboard.html",
+            "scores": [],
+        },
+    ]
 
 
 def test_extract_apex_agents_uses_mercor_next_data(monkeypatch) -> None:
@@ -423,6 +625,97 @@ def test_extract_hle_uses_scale_rendered_performance_comparison(monkeypatch) -> 
         "gemini-3.1-pro-preview (thinking high)": 0.4644,
         "Muse Spark": 0.4056,
     })
+
+
+def test_extract_mcpmark_uses_supplied_leaderboard_url(monkeypatch) -> None:
+    module = load_extractor("extract_MCP-Mark.py")
+    seen_urls = []
+    text = "\n".join(
+        [
+            "Rank",
+            "Model",
+            "Pass@1 (avg ± std)",
+            "Pass@4",
+            "Pass^4",
+            "Avg Time",
+            "Cost per run",
+            "Filesystem",
+            "Github",
+            "Notion",
+            "Playwright",
+            "Postgres",
+            "model-a",
+            "model-a-backend",
+            "10.0 ± 1.0%",
+            "11.0%",
+            "12.0%",
+            "100s",
+            "$1.00",
+            "13.0%",
+            "14.0%",
+            "15.0%",
+            "16.0%",
+            "17.0%",
+            "#2",
+            "model-b",
+            "model-b-backend",
+            "20.0 ± 2.0%",
+            "21.0%",
+            "22.0%",
+            "200s",
+            "$2.00",
+            "23.0%",
+            "24.0%",
+            "25.0%",
+            "26.0%",
+            "27.0%",
+        ]
+    )
+
+    def rendered_text(url: str, wait_ms: int) -> str:
+        seen_urls.append(url)
+        return text
+
+    monkeypatch.setattr(module.u, "rendered_text", rendered_text)
+
+    assert module.extract_mcpmark("https://mcpmark.ai/leaderboard") == {
+        "model-a": 0.1,
+        "model-b": 0.2,
+    }
+    assert seen_urls == ["https://mcpmark.ai/leaderboard"]
+
+
+def test_mmlu_pro_script_records_space_app_source(monkeypatch) -> None:
+    module = load_extractor("extract_MMLU-Pro.py")
+    output = StringIO()
+
+    stub_openrouter_catalog(monkeypatch)
+    monkeypatch.setattr(module, "extract_mmlu_pro", lambda _url: {"GPT-5.5": 0.5})
+    monkeypatch.setattr(sys, "argv", ["extract_MMLU-Pro.py"])
+
+    with redirect_stdout(output):
+        assert module.main() == 0
+
+    rows = [json.loads(line) for line in output.getvalue().splitlines() if line.strip()]
+
+    assert rows == [
+        {
+            "name": "MMLU-Pro",
+            "leaderboard": "https://huggingface.co/spaces/TIGER-Lab/MMLU-Pro",
+            "scores": [
+                {
+                    "model": "openai/gpt-5.5",
+                    "harness": None,
+                    "effort": None,
+                    "score": 0.5,
+                    "sources": [
+                        "https://huggingface.co/spaces/TIGER-Lab/MMLU-Pro",
+                        "https://tiger-lab-mmlu-pro.hf.space",
+                    ],
+                }
+            ],
+        }
+    ]
 
 
 def test_extract_posttrainbench_uses_site_json_and_config(monkeypatch) -> None:
@@ -604,7 +897,7 @@ def test_extract_paperbench_moves_agent_prefix_to_harness(monkeypatch) -> None:
     assert build_scores_jsonl.make_score_objects(scores) == [
         {"model": "claude-3.5-sonnet", "harness": "BasicAgent", "effort": None, "score": 0.21},
         {
-            "model": "o1-high (24h limit)",
+            "model": "o1-high",
             "harness": "IterativeAgent",
             "effort": None,
             "score": 0.244,
@@ -691,40 +984,40 @@ def test_extract_artificial_analysis_uses_score_table_not_prose(monkeypatch) -> 
     })
 
 
-def test_extract_pinchbench_strips_badges_fast_suffix_and_uses_average(monkeypatch) -> None:
+def test_extract_pinchbench_uses_structured_api_and_average_scores(monkeypatch) -> None:
     module = load_extractor("extract_Pinchbench.py")
-    df = pd.DataFrame(
-        [
+    payload = {
+        "leaderboard": [
             {
-                "Model": "🦐anthropic/claude-opus-4.8-fast👑📊Data Analysis👑🔍Research Knowledge👑Skills",
-                "Badges": "👑📊Data Analysis👑🔍Research Knowledge👑Skills",
-                "Provider": "anthropic",
-                "Avg %Best %": "93.5%94.5%",
-                "Avg %": "93.5%",
+                "model": "anthropic/claude-opus-4.8-fast",
+                "best_score_percentage": 0.945,
+                "average_score_percentage": 0.935,
             },
             {
-                "Model": "anthropic/claude-opus-4.8👑📋Log Analysis",
-                "Badges": "👑📋Log Analysis",
-                "Provider": "anthropic",
-                "Avg %Best %": "90.5%91.8%",
-                "Avg %": "90.5%",
+                "model": "anthropic/claude-opus-4.8",
+                "best_score_percentage": 0.918,
+                "average_score_percentage": 0.905,
             },
             {
-                "Model": "xiaomi/mimo-v2.5👑🎨Creative",
-                "Badges": "👑🎨Creative",
-                "Provider": "xiaomi",
-                "Avg %Best %": "89.7%91.9%",
-                "Avg %": "89.7%",
+                "model": "xiaomi/mimo-v2.5",
+                "best_score_percentage": 0.919,
+                "average_score_percentage": 0.897,
             },
         ]
-    )
+    }
+    seen_urls = []
 
-    monkeypatch.setattr(module.u, "html_tables", lambda _url: [df])
+    def fetch_text(url: str) -> str:
+        seen_urls.append(url)
+        return json.dumps(payload)
+
+    monkeypatch.setattr(module.u, "fetch_text", fetch_text)
 
     assert module.extract_pinchbench("https://pinchbench.com/") == {
         "anthropic/claude-opus-4.8": 0.905,
         "xiaomi/mimo-v2.5": 0.897,
     }
+    assert seen_urls == ["https://api.pinchbench.com/api/leaderboard?official=true&limit=500"]
 
 
 def test_extract_terminal_bench_skips_multiple_model_rows(monkeypatch) -> None:
@@ -767,13 +1060,40 @@ def test_taubench_v3_names_share_combined_extractor() -> None:
     assert {build_scores_jsonl.script_filename_for(name) for name in names} == {"extract_tau-bench-v3.py"}
 
 
+def test_swebench_names_share_combined_extractor() -> None:
+    names = ["SWE-bench-verified", "SWE-bench-multilingual"]
+
+    assert {build_scores_jsonl.script_filename_for(name) for name in names} == {"extract_SWE-bench.py"}
+
+
+def test_display_name_aliases_use_existing_extractors() -> None:
+    assert build_scores_jsonl.script_filename_for("PinchBench v2") == "extract_Pinchbench.py"
+    assert build_scores_jsonl.script_filename_for("ProfBench") == "extract_Profbench.py"
+    assert build_scores_jsonl.script_filename_for("SpreadsheetBench V2") == "extract_SpreadsheetBench.py"
+
+
 def test_benchmark_script_emits_single_json_row(monkeypatch) -> None:
     module = load_extractor("extract_Pinchbench.py")
     output = StringIO()
-    expected_rows = [{"name": "Pinchbench", "leaderboard": "https://pinchbench.com/", "scores": []}]
+    expected_rows = [
+        {
+            "name": "PinchBench v2",
+            "leaderboard": "https://pinchbench.com/",
+            "scores": [
+                {
+                    "model": "openai/gpt-5.5",
+                    "harness": None,
+                    "effort": None,
+                    "score": 0.5,
+                    "sources": ["https://api.pinchbench.com/api/leaderboard?official=true&limit=500"],
+                }
+            ],
+        }
+    ]
 
+    stub_openrouter_catalog(monkeypatch)
     monkeypatch.setattr(module.u, "leaderboard_for", lambda name: "https://pinchbench.com/")
-    monkeypatch.setattr(module, "extract_pinchbench", lambda _url: {})
+    monkeypatch.setattr(module, "extract_pinchbench", lambda _url: {"GPT-5.5": 0.5})
     monkeypatch.setattr(sys, "argv", ["extract_Pinchbench.py"])
 
     with redirect_stdout(output):
@@ -819,6 +1139,98 @@ def test_benchmark_scripts_reject_cli_args() -> None:
     assert "does not accept CLI args" in result.stderr
 
 
+def test_profbench_script_records_jsonl_artifact_source(monkeypatch) -> None:
+    module = load_extractor("extract_Profbench.py")
+    output = StringIO()
+
+    stub_openrouter_catalog(monkeypatch)
+    monkeypatch.setattr(module, "extract_profbench", lambda _url: {"GPT-5.5": 0.5})
+    monkeypatch.setattr(sys, "argv", ["extract_Profbench.py"])
+
+    with redirect_stdout(output):
+        assert module.main() == 0
+
+    rows = [json.loads(line) for line in output.getvalue().splitlines() if line.strip()]
+
+    assert rows == [
+        {
+            "name": "ProfBench",
+            "leaderboard": "https://huggingface.co/spaces/nvidia/ProfBench",
+            "scores": [
+                {
+                    "model": "openai/gpt-5.5",
+                    "harness": None,
+                    "effort": None,
+                    "score": 0.5,
+                    "sources": [
+                        "https://huggingface.co/spaces/nvidia/ProfBench/resolve/main/llm_judge_results.jsonl"
+                    ],
+                }
+            ],
+        }
+    ]
+
+
+def test_swefficiency_script_records_leaderboard_artifact_source(monkeypatch) -> None:
+    module = load_extractor("extract_SWE-fficiency.py")
+    output = StringIO()
+
+    stub_openrouter_catalog(monkeypatch)
+    monkeypatch.setattr(module, "extract_swefficiency", lambda _url: {"GPT-5.5": 0.5})
+    monkeypatch.setattr(sys, "argv", ["extract_SWE-fficiency.py"])
+
+    with redirect_stdout(output):
+        assert module.main() == 0
+
+    rows = [json.loads(line) for line in output.getvalue().splitlines() if line.strip()]
+
+    assert rows == [
+        {
+            "name": "SWE-fficiency",
+            "leaderboard": "https://swefficiency.com/",
+            "scores": [
+                {
+                    "model": "openai/gpt-5.5",
+                    "harness": None,
+                    "effort": None,
+                    "score": 0.5,
+                    "sources": [
+                        "https://raw.githubusercontent.com/swefficiency/swefficiency/HEAD/docs/assets/leaderboard.json"
+                    ],
+                }
+            ],
+        }
+    ]
+
+
+def test_extract_yc_bench_uses_huggingface_leaderboard_page(monkeypatch) -> None:
+    module = load_extractor("extract_YC-Bench.py")
+    html = """
+    <html><body>
+      <div>Leaderboard</div><div>Official Benchmark</div>
+      <div>#</div><div>MODEL</div><div>SCORE</div>
+      <a>zai-org/GLM-5.1</a><a>View evaluation results</a><a>source</a><div>1,510,772</div><div>*</div>
+      <div>4</div><a>moonshotai/Kimi-K2.6</a><a>View evaluation results</a><a>source</a><div>511,137</div><div>*</div>
+      <div>9</div><a>Qwen/Qwen3.5-122B-A10B</a><a>View evaluation results</a><a>source</a><div>0</div><div>*</div>
+      <div>Dataset Viewer</div>
+    </body></html>
+    """
+    seen_urls = []
+
+    def fetch_text(url: str) -> str:
+        seen_urls.append(url)
+        return html
+
+    monkeypatch.setattr(module.u, "fetch_text", fetch_text)
+
+    assert module.extract_yc_bench("https://huggingface.co/datasets/collinear-ai/yc-bench") == {
+        "moonshotai/Kimi-K2.6": 511137.0,
+        "Qwen/Qwen3.5-122B-A10B": 0.0,
+        "zai-org/GLM-5.1": 1510772.0,
+    }
+    assert seen_urls == ["https://huggingface.co/datasets/collinear-ai/yc-bench"]
+
+
 def test_score_rows_have_expected_extractor_scripts() -> None:
     rows = [json.loads(line) for line in (ROOT / "data" / "scores.jsonl").read_text().splitlines() if line.strip()]
     missing = []
@@ -838,6 +1250,8 @@ def test_build_rows_consumes_script_json_in_tracking_order(monkeypatch, tmp_path
                 "| Benchmark name | Source |",
                 "|---|---|",
                 "| [Pinchbench](https://pinchbench.com/) | |",
+                "| [SWE-bench-verified](https://www.swebench.com/) | |",
+                "| [SWE-bench-multilingual](https://www.swebench.com/multilingual-leaderboard.html) | |",
                 "| [tau-bench-v3-airline](https://taubench.com/#leaderboard?benchmark=text) | |",
                 "| [tau-bench-v3-retail](https://taubench.com/#leaderboard?benchmark=text) | |",
                 "| [tau-bench-v3-telecom](https://taubench.com/#leaderboard?benchmark=text) | |",
@@ -852,6 +1266,14 @@ def test_build_rows_consumes_script_json_in_tracking_order(monkeypatch, tmp_path
     rows_by_script = {
         "extract_Pinchbench.py": [
             {"name": "Pinchbench", "leaderboard": "https://pinchbench.com/", "scores": []}
+        ],
+        "extract_SWE-bench.py": [
+            {"name": "SWE-bench-verified", "leaderboard": "https://www.swebench.com/", "scores": []},
+            {
+                "name": "SWE-bench-multilingual",
+                "leaderboard": "https://www.swebench.com/multilingual-leaderboard.html",
+                "scores": [],
+            },
         ],
         "extract_tau-bench-v3.py": [
             {
@@ -898,6 +1320,8 @@ def test_build_rows_consumes_script_json_in_tracking_order(monkeypatch, tmp_path
 
     assert [row["name"] for row in rows] == [
         "Pinchbench",
+        "SWE-bench-verified",
+        "SWE-bench-multilingual",
         "tau-bench-v3-airline",
         "tau-bench-v3-retail",
         "tau-bench-v3-telecom",
@@ -905,7 +1329,12 @@ def test_build_rows_consumes_script_json_in_tracking_order(monkeypatch, tmp_path
         "LiveCodeBench",
         "LiveCodeBench (hack-adjusted)",
     ]
-    assert scripts_run == ["extract_Pinchbench.py", "extract_tau-bench-v3.py", "extract_LiveCodeBench.py"]
+    assert scripts_run == [
+        "extract_Pinchbench.py",
+        "extract_SWE-bench.py",
+        "extract_tau-bench-v3.py",
+        "extract_LiveCodeBench.py",
+    ]
 
 
 def test_extractor_scripts_do_not_import_legacy_shared_modules() -> None:

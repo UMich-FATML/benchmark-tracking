@@ -28,6 +28,7 @@ SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
 
 ScoreMap = OrderedDict[str, float]
+_OPENROUTER_MODEL_INDEX: dict[str, set[str]] | None = None
 
 
 def parse_benchmark_links(path: Path | None = None) -> list[dict[str, str]]:
@@ -226,37 +227,121 @@ def _norm_token(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", value.lower())
 
 
+def _display_key(value: str) -> str:
+    return _norm_token(value.replace("/", " "))
+
+
 HARNESS_TOKENS = {
     _norm_token(value): value
     for value in [
+        "AIBuildAI",
+        "AIDE",
+        "AIRA-dojo",
         "BasicAgent",
         "Bash Agent",
+        "CAIR MARS",
+        "CAIR MARS+",
+        "CAIR MLE-STAR-Pro-1.0",
+        "CAIR MLE-STAR-Pro-1.5",
         "Claude Code",
         "Codex CLI",
+        "Cursor CLI",
+        "Famou-Agent",
+        "Famou-Agent 2.0",
         "Gemini CLI",
+        "Hermes",
         "IterativeAgent",
+        "Leeroo",
+        "ML-Master",
+        "ML-Master 2.0",
+        "MLAB",
+        "MLEvolve",
         "mini-SWE-agent",
+        "Neo multi-agent",
         "OpenCode",
+        "OpenClaw",
         "OpenHands",
         "OpenHands CLI",
+        "Operand ensemble",
+        "QwenPaw",
+        "R&D-Agent",
         "Stirrup",
         "Terminus 2",
         "Terminus-2",
+        "Thesis",
         "Few Shot",
         "Zero Shot",
     ]
 }
 
 EFFORT_PATTERN = re.compile(
-    r"^(?:adaptive reasoning,\s*)?(?:minimal|none|low|medium|med|high|xhigh|max|thinking|nonthinking|max effort)(?:,\s*reprompted)?$",
+    r"^(?:adaptive reasoning,\s*)?(?:minimal|none|low|medium|med|high|xhigh|max|thinking|think|reasoning|nonthinking|nonthink|nothink|max effort|high reasoning|low reasoning|medium reasoning|low verbosity/effort)(?:,\s*reprompted)?$",
+    re.I,
+)
+
+IGNORED_PAREN_PATTERN = re.compile(
+    r"^(?:\d{2}/\d{2}|rank \d+|\d+h limit|mixed|inst\.|agent mode|seed 2\.0|free|on|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]* \d{4})$",
+    re.I,
+)
+
+MODELISH_PATTERN = re.compile(
+    r"(?:claude|gpt|gemini|glm|grok|qwen|kimi|deepseek|minimax|llama|mistral|codestral|oss|o[134]|opus|sonnet|haiku|nemotron|gemma|doubao|hunyuan|seed|mimo|ling|r1|v3|v4|k2|m2|m3)",
     re.I,
 )
 
 
+def canonical_effort(value: str | None) -> str | None:
+    if value is None:
+        return None
+    token = str(value).strip()
+    if not token:
+        return None
+    token = re.sub(r",\s*reprompted$", "", token, flags=re.I).strip()
+    token = re.sub(r"^adaptive reasoning,\s*", "", token, flags=re.I).strip()
+    normalized = _norm_token(token)
+    if normalized in {"minimal"}:
+        return "minimal"
+    if normalized in {"none"}:
+        return "none"
+    if normalized in {"low", "lowreasoning", "lowverbosityeffort"}:
+        return "low"
+    if normalized in {"medium", "med", "mediumreasoning"}:
+        return "medium"
+    if normalized in {"high", "highreasoning"}:
+        return "high"
+    if normalized in {"xhigh"}:
+        return "xhigh"
+    if normalized in {"max", "maxeffort"}:
+        return "max"
+    if normalized in {"thinking", "think", "reasoning"}:
+        return "thinking"
+    if normalized in {"nonthinking", "nonthink", "nothink"}:
+        return "nonthinking"
+    return token.lower()
+
+
+def _clean_model_label(label: str) -> str:
+    model = re.sub(r"<br\s*/?>", " ", str(label), flags=re.I)
+    model = model.replace("†", "")
+    model = re.sub(r"\(\(([^()]*)\)\)", r"(\1)", model)
+    model = re.sub(r"\b(GPT[- ]?\d(?:\.\d+)?)-?\s*\(\s*Codex\s*\)", r"\1-Codex", model, flags=re.I)
+    return re.sub(r"\s+", " ", model).strip()
+
+
 def split_model_parts(label: str) -> tuple[str, str | None, str | None]:
-    model = str(label).strip()
+    model = _clean_model_label(str(label))
     harness: str | None = None
     effort: str | None = None
+
+    match = re.match(r"^(Claude Code|Codex CLI|Gemini CLI)\s+w/\s+(.+)$", model, flags=re.I)
+    if match:
+        harness = HARNESS_TOKENS[_norm_token(match.group(1))]
+        model = match.group(2).strip()
+
+    match = re.match(r"^(BasicAgent|IterativeAgent)\s+(.+)$", model, flags=re.I)
+    if match and harness is None:
+        harness = HARNESS_TOKENS[_norm_token(match.group(1))]
+        model = match.group(2).strip()
 
     while True:
         match = re.search(r"\s+\(([^()]*)\)\s*$", model)
@@ -264,17 +349,149 @@ def split_model_parts(label: str) -> tuple[str, str | None, str | None]:
             break
         token = match.group(1).strip()
         token_key = _norm_token(token)
+        prefix = model[: match.start()].strip()
         if token_key in HARNESS_TOKENS and harness is None:
             harness = HARNESS_TOKENS[token_key]
-            model = model[: match.start()].strip()
+            model = prefix
             continue
         if EFFORT_PATTERN.match(token) and effort is None:
-            effort = token
-            model = model[: match.start()].strip()
+            effort = canonical_effort(token)
+            model = prefix
+            continue
+        if IGNORED_PAREN_PATTERN.match(token):
+            model = prefix
+            continue
+        if MODELISH_PATTERN.search(token) and not MODELISH_PATTERN.search(prefix):
+            if harness is None:
+                harness = prefix
+            model = token
+            continue
+        if harness is None:
+            harness = token
+            model = prefix
             continue
         break
 
     return model, harness, effort
+
+
+def _candidate_model_labels(label: str) -> list[str]:
+    text = _clean_model_label(label)
+    candidates = [text]
+    if "/" in text:
+        candidates.append(text.split("/", 1)[1])
+    candidates.append(re.sub(r"^(?:OpenAI|Anthropic|Google|Meta|MoonshotAI|Moonshot AI|DeepSeek-AI|DeepSeek|Qwen|xAI|XAI|NVIDIA|ZhipuAI|Zhipu|Z\.ai|Z AI)[/:]\s*", "", text, flags=re.I))
+    candidates.append(re.sub(r"^Claude\s+([0-9.]+)\s+(Opus|Sonnet|Haiku)\b", r"Claude \2 \1", text, flags=re.I))
+    candidates.append(re.sub(r"\bGPT\s+([0-9])", r"GPT-\1", text, flags=re.I))
+    candidates.append(re.sub(r"\bGPT\s+OSS\b", "GPT-OSS", text, flags=re.I))
+    candidates.append(re.sub(r"\bO([134])\b", r"o\1", text))
+    seen: set[str] = set()
+    ordered_candidates: list[str] = []
+    for candidate in candidates:
+        candidate = re.sub(r"\s+", " ", candidate).strip()
+        key = _display_key(candidate)
+        if candidate and key not in seen:
+            seen.add(key)
+            ordered_candidates.append(candidate)
+    return ordered_candidates
+
+
+def _add_index_key(index: dict[str, set[str]], key: str, model_id: str) -> None:
+    normalized = _display_key(key)
+    if normalized:
+        index.setdefault(normalized, set()).add(model_id)
+
+
+def build_openrouter_model_index(models: Sequence[Mapping[str, Any]]) -> dict[str, set[str]]:
+    index: dict[str, set[str]] = {}
+    for model in models:
+        model_id = str(model.get("id") or "").strip()
+        if not model_id:
+            continue
+        values = [model_id]
+        if ":" in model_id:
+            values.append(model_id.split(":", 1)[0])
+        if "/" in model_id:
+            values.append(model_id.split("/", 1)[1])
+        for field in ("canonical_slug", "name"):
+            value = str(model.get(field) or "").strip()
+            if value:
+                values.append(value)
+                if ":" in value:
+                    values.append(value.split(":", 1)[1].strip())
+                if "/" in value:
+                    values.append(value.split("/", 1)[1])
+        for value in values:
+            _add_index_key(index, value, model_id)
+            for candidate in _candidate_model_labels(value):
+                _add_index_key(index, candidate, model_id)
+
+    aliases = {
+        "Gemini 3 Pro": "google/gemini-3-pro-preview",
+        "Gemini 3 Flash": "google/gemini-3-flash-preview",
+        "Gemini 3.1 Pro": "google/gemini-3.1-pro-preview",
+        "Gemini 3.1 Pro Preview": "google/gemini-3.1-pro-preview",
+        "Gemini 3 Pro Preview": "google/gemini-3-pro-preview",
+        "Gemini 3 Flash Preview": "google/gemini-3-flash-preview",
+    }
+    known_ids = {model_id for ids in index.values() for model_id in ids}
+    for alias, model_id in aliases.items():
+        if model_id in known_ids:
+            _add_index_key(index, alias, model_id)
+    return index
+
+
+def fetch_openrouter_models() -> list[dict[str, Any]]:
+    payload = SESSION.get("https://openrouter.ai/api/v1/models?output_modalities=all", timeout=30).json()
+    return list(payload.get("data", []))
+
+
+def openrouter_model_index() -> dict[str, set[str]]:
+    global _OPENROUTER_MODEL_INDEX
+    if _OPENROUTER_MODEL_INDEX is None:
+        _OPENROUTER_MODEL_INDEX = build_openrouter_model_index(fetch_openrouter_models())
+    return _OPENROUTER_MODEL_INDEX
+
+
+def normalize_model_id(label: str, index: Mapping[str, set[str]]) -> str | None:
+    for candidate in _candidate_model_labels(label):
+        ids = index.get(_display_key(candidate), set())
+        if len(ids) == 1:
+            return next(iter(ids))
+    return None
+
+
+def normalize_score_rows(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    index: Mapping[str, set[str]] | None = None,
+) -> list[dict[str, Any]]:
+    index = index or openrouter_model_index()
+    normalized_rows: list[dict[str, Any]] = []
+    for row in rows:
+        normalized_scores: list[dict[str, Any]] = []
+        for score in row.get("scores", []):
+            model, parsed_harness, parsed_effort = split_model_parts(str(score.get("model") or ""))
+            if " + " in model:
+                exact_model_id = normalize_model_id(model, index)
+                if exact_model_id is None:
+                    continue
+                model_id = exact_model_id
+            else:
+                model_id = normalize_model_id(model, index)
+                if model_id is None:
+                    continue
+
+            effort = canonical_effort(score.get("effort")) or parsed_effort
+            obj = dict(score)
+            obj["model"] = model_id
+            obj["harness"] = score.get("harness") or parsed_harness
+            obj["effort"] = effort
+            normalized_scores.append(obj)
+        normalized_row = dict(row)
+        normalized_row["scores"] = normalized_scores
+        normalized_rows.append(normalized_row)
+    return normalized_rows
 
 
 def make_score_objects(scores: Mapping[str, float], *, sources: Sequence[str] | None = None) -> list[dict[str, Any]]:
@@ -314,10 +531,12 @@ def emit_score_row(
     leaderboard: str | None = None,
     extraction_url: str | None = None,
     sources: Sequence[str] | None = None,
+    index: Mapping[str, set[str]] | None = None,
 ) -> None:
     leaderboard = leaderboard or leaderboard_for(name)
     scores = safe_extract(name, extraction_url or leaderboard, extractor)
-    print(row_json(make_score_row(name, leaderboard, scores, sources=sources or [leaderboard])))
+    row = make_score_row(name, leaderboard, scores, sources=sources or [leaderboard])
+    print(row_json(normalize_score_rows([row], index=index)[0]))
 
 
 def row_json(row: Mapping[str, Any]) -> str:

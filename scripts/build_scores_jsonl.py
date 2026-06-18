@@ -9,7 +9,16 @@ import sys
 from pathlib import Path
 
 import utils
-from utils import make_score_objects, normalize_score, parse_benchmark_links, split_model_parts, write_scores_jsonl
+from utils import (
+    build_openrouter_model_index,
+    make_score_objects,
+    normalize_model_id,
+    normalize_score,
+    normalize_score_rows,
+    parse_benchmark_links,
+    split_model_parts,
+    write_scores_jsonl,
+)
 
 
 ROOT = utils.ROOT
@@ -18,8 +27,16 @@ OUTPUT = utils.OUTPUT
 
 
 def script_filename_for(name: str) -> str:
+    aliases = {
+        "PinchBench v2": "Pinchbench",
+        "ProfBench": "Profbench",
+        "SpreadsheetBench V2": "SpreadsheetBench",
+    }
+    name = aliases.get(name, name)
     if name == "LiveCodeBench (hack-adjusted)":
         name = "LiveCodeBench"
+    if name.startswith("SWE-bench-"):
+        name = "SWE-bench"
     if name.startswith("tau-bench-v3-"):
         name = "tau-bench-v3"
     return f"extract_{name.replace(' ', '_')}.py"
@@ -71,7 +88,7 @@ def build_rows() -> list[dict]:
 
 
 def main() -> int:
-    rows = build_rows()
+    rows = normalize_score_rows(build_rows())
     write_scores_jsonl(rows)
     print(f"wrote {OUTPUT.relative_to(ROOT)} with {len(rows)} rows")
     print(f"rows with scores: {sum(bool(row['scores']) for row in rows)}/{len(rows)}")

@@ -6,17 +6,43 @@ import re
 import utils as u
 
 def extract_mcpmark(url: str) -> u.ScoreMap:
-    text = u.rendered_text("https://mcpmark.ai", wait_ms=5000)
-    block = text.split("60.00%", 1)[-1].split("Average MCP Benchmark", 1)[0]
-    lines = [line.strip() for line in block.splitlines() if line.strip()]
-    names = []
-    values = []
-    for line in lines:
-        if re.fullmatch(r"\d+(?:\.\d+)?%", line):
-            values.append(u.parse_number(line, percent=True))
-        elif not values:
-            names.append(u.clean_label(line))
-    return u.ordered({name: value for name, value in zip(names, values) if value is not None})
+    text = u.rendered_text(url, wait_ms=5000)
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    header = [
+        "Rank",
+        "Model",
+        "Pass@1 (avg ± std)",
+        "Pass@4",
+        "Pass^4",
+        "Avg Time",
+        "Cost per run",
+        "Filesystem",
+        "Github",
+        "Notion",
+        "Playwright",
+        "Postgres",
+    ]
+    try:
+        start = max(i for i in range(len(lines) - len(header)) if lines[i : i + len(header)] == header) + len(header)
+    except ValueError:
+        return u.OrderedDict()
+
+    scores = {}
+    i = start
+    while i < len(lines) - 2:
+        if re.fullmatch(r"#?\d+", lines[i]):
+            i += 1
+            continue
+        model = u.clean_label(lines[i])
+        score = u.parse_number(lines[i + 2], percent=True)
+        if model and score is not None:
+            scores[model] = score
+            i += 12
+        elif scores:
+            break
+        else:
+            i += 1
+    return u.ordered(scores)
 
 
 def main() -> int:

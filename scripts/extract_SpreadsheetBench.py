@@ -33,7 +33,11 @@ def main() -> int:
     code = u.reject_cli_args()
     if code is not None:
         return code
-    u.emit_score_row("SpreadsheetBench", extract_spreadsheetbench)
+    u.emit_score_row(
+        "SpreadsheetBench V2",
+        extract_spreadsheetbench,
+        leaderboard="https://spreadsheetbench.github.io/",
+    )
     return 0
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -6,13 +6,19 @@ import re
 import utils as u
 
 def extract_svg_bench(url: str) -> u.ScoreMap:
-    text = u.rendered_text(url, wait_ms=8000)
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    scores: dict[str, float] = {}
-    try:
-        start = lines.index("MODEL\tRATING\tCONFIDENCE\tCOVERAGE\tCONSISTENCY\tSPREAD\tAVG SCORE\tRECORD") + 1
-    except ValueError:
+    header = "MODEL\tRATING\tCONFIDENCE\tCOVERAGE\tCONSISTENCY\tSPREAD\tAVG SCORE\tRECORD"
+    lines: list[str] = []
+    start = -1
+    for wait_ms in (8000, 15000):
+        text = u.rendered_text(url, wait_ms=wait_ms)
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        if header in lines:
+            start = lines.index(header) + 1
+            break
+    if start == -1:
         return u.OrderedDict()
+
+    scores: dict[str, float] = {}
     for index in range(start, len(lines) - 6):
         line = lines[index]
         if not line.isdigit():
