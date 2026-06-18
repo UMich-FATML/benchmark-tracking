@@ -263,6 +263,96 @@ def test_emit_score_row_normalizes_models_and_omits_unmatched(monkeypatch) -> No
     ]
 
 
+def test_usamo_2026_extractor_reads_competition_table(monkeypatch) -> None:
+    module = load_extractor("extract_USAMO_2026.py")
+    payload = {
+        "table": """
+            <table>
+                <thead>
+                    <tr><th>Model Name</th><th>Accuracy (± 95% CI)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>GPT-5.5 (xhigh) ⚠️</td><td>98.21% ± 5.30%</td></tr>
+                    <tr><td>Gemini 3.1 Pro Preview</td><td>74.40% ± 17.46%</td></tr>
+                </tbody>
+            </table>
+        """
+    }
+    seen_urls = []
+
+    def fetch_text(url: str) -> str:
+        seen_urls.append(url)
+        return json.dumps(payload)
+
+    monkeypatch.setattr(module.u, "fetch_text", fetch_text)
+
+    assert dict(module.extract_matharena_report("https://matharena.ai/?comp=usamo--usamo_2026&view=problem")) == {
+        "Gemini 3.1 Pro Preview": 0.7440000000000001,
+        "GPT-5.5 (xhigh)": 0.9821,
+    }
+    assert seen_urls == ["https://matharena.ai/competition_tables/usamo--usamo_2026"]
+
+
+def test_usamo_2025_extractor_reads_competition_table(monkeypatch) -> None:
+    module = load_extractor("extract_USAMO_2025.py")
+    payload = {
+        "table": """
+            <table>
+                <thead>
+                    <tr><th>Model Name</th><th>Accuracy (± 95% CI)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Gemini 3.1 Pro Preview</td><td>74.40% ± 17.46%</td></tr>
+                    <tr><td>Step 3.5 Flash</td><td>44.64% ± 19.89%</td></tr>
+                </tbody>
+            </table>
+        """
+    }
+    seen_urls = []
+
+    def fetch_text(url: str) -> str:
+        seen_urls.append(url)
+        return json.dumps(payload)
+
+    monkeypatch.setattr(module.u, "fetch_text", fetch_text)
+
+    assert dict(module.extract_matharena_report("https://matharena.ai/?comp=usamo--usamo_2025&view=problem")) == {
+        "Gemini 3.1 Pro Preview": 0.7440000000000001,
+        "Step 3.5 Flash": 0.4464,
+    }
+    assert seen_urls == ["https://matharena.ai/competition_tables/usamo--usamo_2025"]
+
+
+def test_imo_2025_extractor_reads_competition_table(monkeypatch) -> None:
+    module = load_extractor("extract_IMO_2025.py")
+    payload = {
+        "table": """
+            <table>
+                <thead>
+                    <tr><th>Model Name</th><th>Accuracy (± 95% CI)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Gemini 2.5 Pro</td><td>31.00% ± 15.20%</td></tr>
+                    <tr><td>GPT-5.5 (xhigh) ⚠️</td><td>91.67% ± 11.32%</td></tr>
+                </tbody>
+            </table>
+        """
+    }
+    seen_urls = []
+
+    def fetch_text(url: str) -> str:
+        seen_urls.append(url)
+        return json.dumps(payload)
+
+    monkeypatch.setattr(module.u, "fetch_text", fetch_text)
+
+    assert dict(module.extract_matharena_report("https://matharena.ai/?comp=imo--imo_2025&view=problem")) == {
+        "Gemini 2.5 Pro": 0.31,
+        "GPT-5.5 (xhigh)": 0.9167000000000001,
+    }
+    assert seen_urls == ["https://matharena.ai/competition_tables/imo--imo_2025"]
+
+
 def test_make_score_objects_emits_stable_schema() -> None:
     scores = build_scores_jsonl.make_score_objects(
         {

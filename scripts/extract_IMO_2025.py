@@ -1,28 +1,45 @@
 #!/usr/bin/env python
 from __future__ import annotations
 
-import re
+import json
+from io import StringIO
+from urllib.parse import parse_qs, urlparse
+
+import pandas as pd
 
 import utils as u
 
+
+def _competition_id(url: str) -> str:
+    parsed = urlparse(url)
+    query_comp = parse_qs(parsed.query).get("comp", [None])[0]
+    if query_comp:
+        return query_comp
+    return "imo--imo_2025"
+
+
+def _clean_matharena_model(value: object) -> str:
+    return u.clean_label(str(value).replace("⚠️", "").replace("⚠", ""))
+
+
 def extract_matharena_report(url: str) -> u.ScoreMap:
-    text = u.rendered_text(url, wait_ms=5000)
+    competition_id = _competition_id(url)
+    payload = json.loads(u.fetch_text(f"https://matharena.ai/competition_tables/{competition_id}"))
+    tables = pd.read_html(StringIO(payload["table"]))
+    if not tables:
+        return u.ordered({})
+
+    df = tables[0]
+    model_col = u.find_col(df, "Model Name")
+    score_col = u.find_col(df, "Accuracy (± 95% CI)") or u.find_col(df, "Accuracy")
+    if not model_col or not score_col:
+        return u.ordered({})
+
     scores: dict[str, float] = {}
-    best = re.search(
-        r"The best-performing model is ([^,]+), achieving a score of (\d+(?:\.\d+)?)%",
-        text,
-    )
-    if best:
-        scores[u.clean_label(best.group(1))] = u.normalize_score(best.group(2) + "%") or 0.0
-    for model, score_text in re.findall(r"([A-Za-z0-9 .+\-()]+?) now scores (\d+(?:\.\d+)?)%", text):
-        score = u.normalize_score(score_text + "%")
-        if score is not None:
-            scores[u.clean_label(model)] = score
-    pattern = re.compile(r"(?m)^([A-Za-z][A-Za-z0-9 .+\-()]+)\s+(\d+(?:\.\d+)?)%")
-    for model, score_text in pattern.findall(text):
-        model = u.clean_label(model)
-        score = u.normalize_score(score_text + "%")
-        if model and score is not None and len(model) <= 80:
+    for _, row in df.iterrows():
+        model = _clean_matharena_model(row.get(model_col))
+        score = u.normalize_score(row.get(score_col), percent=True)
+        if model and score is not None:
             scores[model] = score
     return u.ordered(scores)
 
@@ -33,5 +50,7 @@ def main() -> int:
         return code
     u.emit_score_row("IMO 2025", extract_matharena_report)
     return 0
+
+
 if __name__ == "__main__":
     raise SystemExit(main())

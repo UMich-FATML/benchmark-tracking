@@ -26,8 +26,9 @@
 | [Apex Agents](https://www.mercor.com/apex/apex-agents-leaderboard/) | minimax | Agent Productivity | | | |
 | [Claw-eval](https://claw-eval.github.io/) | minimax | Agent Productivity | | | |
 | [OS World verified](https://os-world.github.io/) | minimax | GUI | @Mukhesh Narra | | |
-| [IMO 2025](https://matharena.ai/imo/) | minimax | Reasoning | | | |
-| [USAMO 2025](https://matharena.ai/usamo/) | minimax | Reasoning | | | |
+| [IMO 2025](https://matharena.ai/?comp=imo--imo_2025&view=problem) | minimax | Reasoning | | | |
+| [USAMO 2025](https://matharena.ai/?comp=usamo--usamo_2025&view=problem) | minimax | Reasoning | | | |
+| [USAMO 2026](https://matharena.ai/?comp=usamo--usamo_2026&view=problem) | minimax | Reasoning | | | |
 | [Vitabench](https://vitabench.github.io/) | qwen | Agent Productivity | | | |
 | [SkillsBench](https://www.skillsbench.ai/) | qwen | Agent Productivity | @Po-Chun Chang | | |
 | CoworkBench | qwen | Agent Productivity | | | |
