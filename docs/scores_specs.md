@@ -21,10 +21,8 @@
 - `scores` stores one object per extracted model score.
 - `scores.model` stores an OpenRouter model ID. Score objects whose model label
   cannot be mapped to exactly one OpenRouter model are omitted.
-- `scores.harness` is the extracted agent or harness name when available. It may
-  come from source columns, `Model (Harness)`, `Harness (Model)`, `Harness
-  model`, or `Harness w/ Model` labels.
-- `scores.effort` is a canonical lowercase reasoning effort or mode when
+- `scores[i].harness` is the extracted agent or harness name when available.
+- `scores[i].effort` is a canonical lowercase reasoning effort or mode when
   available, such as `low`, `medium`, `high`, `xhigh`, `max`, `thinking`, or
   `nonthinking`.
 - `scores.sources` is a list of source URLs used to extract that score object.
