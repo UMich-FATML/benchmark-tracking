@@ -31,6 +31,28 @@
 - Percent scores are normalized to fractions; non-percent scalar metrics remain
   numeric scalars.
 
+## Source overlap checks
+
+When merging model-announcement or other secondary source scores into an
+existing benchmark row:
+
+1. Map source benchmark names to `data/scores.jsonl` row names and source model
+   display names to canonical `scores[i].model` OpenRouter IDs.
+2. Require at least one mapped model from the source to already exist in the
+   target row.
+3. Normalize candidate scores before comparison, using the same fraction vs.
+   raw-scalar convention as the target row.
+4. For fraction-valued rows, every overlapping normalized score must match the
+   existing value within absolute tolerance `0.001`.
+5. For raw-scalar rows, every overlapping normalized score must match exactly
+   after numeric normalization.
+6. Reject the source for that row if any overlapping mapped model disagrees
+   beyond the row's comparison rule.
+
+If a source passes the overlap check, append the source URL(s) to every
+overlapping score object that matched, and add any non-overlapping mapped scores
+from that source with only the source URL(s) that support them.
+
 Regenerate with:
 
 ```bash
