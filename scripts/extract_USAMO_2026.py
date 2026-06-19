@@ -9,6 +9,16 @@ import pandas as pd
 
 import utils as u
 
+MINIMAX_M3_BLOG = "https://www.minimax.io/blog/minimax-m3"
+MINIMAX_M3_IMAGE = "https://filecdn.minimax.chat/public/img_v3_02128_b7726cd8-879a-4b7a-a9da-db4395ea597g-1780272508686.jpg"
+MINIMAX_M3_SOURCES = [MINIMAX_M3_BLOG, MINIMAX_M3_IMAGE]
+MINIMAX_M3_USAMO_2026_SCORES = {
+    "Claude Opus 4.7": 0.528,
+    "Gemini 3.1 Pro Preview": 0.7440000000000001,
+    "MiniMax M3": 36 / 42,
+    "GPT-5.5 (xhigh)": 0.9821,
+}
+
 
 def _competition_id(url: str) -> str:
     parsed = urlparse(url)
@@ -44,11 +54,38 @@ def extract_matharena_report(url: str) -> u.ScoreMap:
     return u.ordered(scores)
 
 
+def _score_objects_with_minimax_sources(scores: u.ScoreMap, official_source: str) -> list[dict]:
+    objects = []
+    labels = sorted(set(scores) | set(MINIMAX_M3_USAMO_2026_SCORES), key=str.casefold)
+    for label in labels:
+        score = scores[label] if label in scores else MINIMAX_M3_USAMO_2026_SCORES[label]
+        sources = [official_source] if label in scores else []
+        if label in MINIMAX_M3_USAMO_2026_SCORES:
+            sources.extend(source for source in MINIMAX_M3_SOURCES if source not in sources)
+        model, harness, effort = u.split_model_parts(label)
+        objects.append(
+            {
+                "model": model,
+                "harness": harness,
+                "effort": effort,
+                "score": score,
+                "sources": sources,
+            }
+        )
+    return objects
+
+
 def main() -> int:
     code = u.reject_cli_args()
     if code is not None:
         return code
-    u.emit_score_row("USAMO 2026", extract_matharena_report)
+    leaderboard = u.leaderboard_for("USAMO 2026")
+    row = {
+        "name": "USAMO 2026",
+        "leaderboard": leaderboard,
+        "scores": _score_objects_with_minimax_sources(extract_matharena_report(leaderboard), leaderboard),
+    }
+    print(u.row_json(u.normalize_score_rows([row])[0]))
     return 0
 
 

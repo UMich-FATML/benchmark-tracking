@@ -293,6 +293,91 @@ def test_usamo_2026_extractor_reads_competition_table(monkeypatch) -> None:
     assert seen_urls == ["https://matharena.ai/competition_tables/usamo--usamo_2026"]
 
 
+def test_usamo_2026_script_merges_passing_minimax_m3_scores(monkeypatch) -> None:
+    module = load_extractor("extract_USAMO_2026.py")
+    payload = {
+        "table": """
+            <table>
+                <thead>
+                    <tr><th>Model Name</th><th>Accuracy (± 95% CI)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>GPT-5.5 (xhigh) ⚠️</td><td>98.21% ± 5.30%</td></tr>
+                    <tr><td>Gemini 3.1 Pro Preview</td><td>74.40% ± 17.46%</td></tr>
+                </tbody>
+            </table>
+        """
+    }
+    catalog = [
+        {"id": "anthropic/claude-opus-4.7", "name": "Anthropic: Claude Opus 4.7"},
+        {"id": "google/gemini-3.1-pro-preview", "name": "Google: Gemini 3.1 Pro Preview"},
+        {"id": "minimax/minimax-m3", "name": "MiniMax: MiniMax M3"},
+        {"id": "openai/gpt-5.5", "name": "OpenAI: GPT-5.5"},
+    ]
+    output = StringIO()
+
+    monkeypatch.setattr(module.u, "_OPENROUTER_MODEL_INDEX", None)
+    monkeypatch.setattr(module.u, "fetch_openrouter_models", lambda: catalog)
+    monkeypatch.setattr(module.u, "fetch_text", lambda _url: json.dumps(payload))
+    monkeypatch.setattr(module.u, "leaderboard_for", lambda name: "https://matharena.ai/?comp=usamo--usamo_2026&view=problem")
+    monkeypatch.setattr(sys, "argv", ["extract_USAMO_2026.py"])
+
+    with redirect_stdout(output):
+        assert module.main() == 0
+
+    rows = [json.loads(line) for line in output.getvalue().splitlines() if line.strip()]
+    assert rows == [
+        {
+            "name": "USAMO 2026",
+            "leaderboard": "https://matharena.ai/?comp=usamo--usamo_2026&view=problem",
+            "scores": [
+                {
+                    "model": "anthropic/claude-opus-4.7",
+                    "harness": None,
+                    "effort": None,
+                    "score": 0.528,
+                    "sources": [
+                        "https://www.minimax.io/blog/minimax-m3",
+                        "https://filecdn.minimax.chat/public/img_v3_02128_b7726cd8-879a-4b7a-a9da-db4395ea597g-1780272508686.jpg",
+                    ],
+                },
+                {
+                    "model": "google/gemini-3.1-pro-preview",
+                    "harness": None,
+                    "effort": None,
+                    "score": 0.7440000000000001,
+                    "sources": [
+                        "https://matharena.ai/?comp=usamo--usamo_2026&view=problem",
+                        "https://www.minimax.io/blog/minimax-m3",
+                        "https://filecdn.minimax.chat/public/img_v3_02128_b7726cd8-879a-4b7a-a9da-db4395ea597g-1780272508686.jpg",
+                    ],
+                },
+                {
+                    "model": "openai/gpt-5.5",
+                    "harness": None,
+                    "effort": "xhigh",
+                    "score": 0.9821,
+                    "sources": [
+                        "https://matharena.ai/?comp=usamo--usamo_2026&view=problem",
+                        "https://www.minimax.io/blog/minimax-m3",
+                        "https://filecdn.minimax.chat/public/img_v3_02128_b7726cd8-879a-4b7a-a9da-db4395ea597g-1780272508686.jpg",
+                    ],
+                },
+                {
+                    "model": "minimax/minimax-m3",
+                    "harness": None,
+                    "effort": None,
+                    "score": 36 / 42,
+                    "sources": [
+                        "https://www.minimax.io/blog/minimax-m3",
+                        "https://filecdn.minimax.chat/public/img_v3_02128_b7726cd8-879a-4b7a-a9da-db4395ea597g-1780272508686.jpg",
+                    ],
+                },
+            ],
+        }
+    ]
+
+
 def test_usamo_2025_extractor_reads_competition_table(monkeypatch) -> None:
     module = load_extractor("extract_USAMO_2025.py")
     payload = {
